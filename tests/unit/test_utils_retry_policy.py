@@ -65,3 +65,19 @@ def test_with_retry_does_not_catch_other_exceptions(tmp_home) -> None:
     with pytest.raises(TypeError):
         boom()
     assert calls == [1]
+
+
+def test_with_retry_honors_non_retryable_subtype(tmp_home) -> None:
+    """AuthError 等子类即使属于重试基类，也可显式排除。"""
+    from mihoyo_toolkit.core.exceptions import AuthError, NetworkError
+
+    calls: list[int] = []
+
+    @with_retry(NetworkError, non_retryable=AuthError)
+    def boom() -> None:
+        calls.append(1)
+        raise AuthError("relogin")
+
+    with pytest.raises(AuthError):
+        boom()
+    assert calls == [1]

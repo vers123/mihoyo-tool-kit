@@ -45,8 +45,9 @@ class _FakePage:
         self.waited = False
         self.scrolled = 0
 
-    def goto(self, url: str, timeout: int | None = None) -> None:
+    def goto(self, url: str, timeout: int | None = None, wait_until: str | None = None) -> None:
         self.goto_url = url
+        self.wait_until = wait_until
 
     def wait_for_load_state(self, state: str) -> None:
         self.waited = True
@@ -232,6 +233,9 @@ def test_goto_and_content(monkeypatch) -> None:
     session.goto("https://other.example.com")
     assert session.page.goto_url == "https://other.example.com"
     assert session.content() == "<html>content</html>"
+
+    session.goto("https://third.example.com", wait_until="domcontentloaded")
+    assert session.page.wait_until == "domcontentloaded"
 
 
 def test_scroll_to_bottom_until_stable() -> None:

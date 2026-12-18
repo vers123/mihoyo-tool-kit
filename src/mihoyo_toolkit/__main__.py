@@ -61,6 +61,27 @@ def _build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="检查并更新 HAR 文件（清理旧 HAR，列出各站点当前生效文件）",
     )
+    parser.add_argument(
+        "--event",
+        metavar="ID[,ID...]|all",
+        help="实时抓取活动页（config.toml 中的活动 ID，可逗号分隔，或 all）",
+    )
+    parser.add_argument(
+        "--http",
+        action="store_true",
+        help="配合 --event：不启动浏览器，仅用 MIHOYO_EVENT_TOKEN 直连接口",
+    )
+    parser.add_argument(
+        "--event-har",
+        nargs=2,
+        metavar=("ID", "HAR"),
+        help="显式离线导入活动 HAR（不联网，不伪装为实时抓取）",
+    )
+    parser.add_argument(
+        "--event-repair",
+        action="store_true",
+        help="备份数据库后，用本地资源文件修复活动资源元数据",
+    )
     parser.add_argument("--version", action="store_true", help="打印版本号")
     return parser
 
@@ -102,6 +123,67 @@ def _run_count() -> None:
     for game, count in counts.items():
         print(f"  {game}: {count}")
     print(f"  合计: {sum(counts.values())}")
+
+
+def _run_events(target: str, *, use_http: bool = False) -> int:
+    """执行实时活动抓取，逐活动输出成功/失败摘要；有失败即返回非 0。"""
+    from .core.exceptions import MihoyoError
+    from .scrapers.events import format_run_result, run_all_events, run_events
+
+    try:
+        if target.strip().lower() == "all":
+            batch = run_all_events(use_http=use_http)
+            if not batch.results:
+                print("[错误] 未配置启用的活动（检查 [[sources.events]].enabled）")
+                return 1
+        else:
+            event_ids = [part.strip() for part in target.split(",") if part.strip()]
+            if not event_ids:
+                print("[错误] 请提供活动 ID 或 all")
+                return 1
+            batch = run_events(event_ids, use_http=use_http)
+    except MihoyoError as exc:
+        print(f"\n[错误] {exc}")
+        return 1
+    for result in batch.results:
+        print(format_run_result(result))
+    print(f"[汇总] 成功 {len(batch.snapshots)} 个，失败 {len(batch.failures)} 个")
+    return 0 if not batch.failures else 1
+
+
+def _run_event_har(event_id: str, har_path: str) -> int:
+    """显式离线导入 HAR；不联网，时间与来源如实标记。"""
+    from .core.exceptions import MihoyoError
+    from .scrapers.events import import_event_har, snapshot_summary
+
+    try:
+        snapshot = import_event_har(event_id, har_path)
+    except MihoyoError as exc:
+        print(f"\n[错误] {exc}")
+        return 1
+    print(f"[离线导入] {snapshot_summary(snapshot)}")
+    return 0
+
+
+def _run_event_repair() -> int:
+    """显式修复活动资源元数据（先备份数据库）。"""
+    from .core.exceptions import MihoyoError
+    from .scrapers.events import repair_event_data
+
+    try:
+        report = repair_event_data()
+    except MihoyoError as exc:
+        print(f"\n[错误] {exc}")
+        return 1
+    if report.backup_path is not None:
+        print(f"[备份] {report.backup_path}")
+    print(
+        f"[修复] 检查 {report.checked} 条，更新 {report.updated} 条，"
+        f"缺失本地文件 {len(report.missing_files)} 条"
+    )
+    for missing in report.missing_files:
+        print(f"  - {missing}")
+    return 0 if not report.missing_files else 1
 
 
 def _dispatch(args: argparse.Namespace) -> int:
@@ -149,6 +231,15 @@ def _dispatch(args: argparse.Namespace) -> int:
         _run_har_update()
         return 0
 
+    if args.event_har:
+        return _run_event_har(args.event_har[0], args.event_har[1])
+
+    if args.event_repair:
+        return _run_event_repair()
+
+    if args.event:
+        return _run_events(args.event, use_http=args.http)
+
     return 0
 
 
@@ -164,6 +255,9 @@ def _has_action(args: argparse.Namespace) -> bool:
         or args.migrate
         or args.clean
         or args.har
+        or args.event_har
+        or args.event_repair
+        or args.event
     )
 
 
@@ -195,6 +289,17 @@ def main(argv: Sequence[str] | None = None) -> int:
     setup_logger()
     get_path_manager().ensure_dirs()
     _sweep_temp_on_startup()
+
+    # 启动时自动备份并执行无损 schema 迁移；破坏性数据修复由 --event-repair 显式执行。
+    try:
+        with Storage():
+            pass
+    except Exception as exc:
+        from .core.exceptions import MihoyoError
+
+        message = str(exc) if isinstance(exc, MihoyoError) else f"{type(exc).__name__}: {exc}"
+        print(f"[错误] 数据库初始化/迁移失败: {message}")
+        return 1
 
     # GUI 启动时由 gui.launch_gui() 清理（结果写入欢迎弹窗），--har 也会清理一次，
     # 故这两种模式跳过启动清理，避免重复扫描

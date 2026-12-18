@@ -19,8 +19,20 @@ from pathlib import Path
 from typing import Any
 
 from .exceptions import StorageError
-from .models import ImageItem, NewsItem, PostItem, TutorialItem, WeiboItem
+from .models import (
+    EventAsset,
+    EventChapter,
+    EventMeta,
+    ImageItem,
+    NewsItem,
+    PostItem,
+    TutorialItem,
+    WeiboItem,
+)
 from .paths import get_path_manager
+
+#: 当前数据库 schema 版本（通过 SQLite ``PRAGMA user_version`` 持久化）
+SCHEMA_VERSION = 2
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS news (
@@ -74,6 +86,46 @@ CREATE TABLE IF NOT EXISTS images (
     name          TEXT    NOT NULL DEFAULT '',
     image_url     TEXT    NOT NULL UNIQUE
 );
+
+CREATE TABLE IF NOT EXISTS event_chapters (
+    event_id    TEXT    NOT NULL,
+    chapter_id  INTEGER NOT NULL,
+    title       TEXT    NOT NULL DEFAULT '',
+    open_time   INTEGER NOT NULL DEFAULT 0,
+    show_time   INTEGER NOT NULL DEFAULT 0,
+    state       TEXT    NOT NULL DEFAULT 'locked',
+    raw         TEXT    NOT NULL DEFAULT '[]',
+    fetched_at  TEXT    NOT NULL DEFAULT (datetime('now','localtime')),
+    PRIMARY KEY (event_id, chapter_id)
+);
+
+CREATE TABLE IF NOT EXISTS event_meta (
+    event_id                TEXT    PRIMARY KEY,
+    source                  TEXT    NOT NULL DEFAULT 'legacy',
+    fetched_at              TEXT    NOT NULL DEFAULT '',
+    guide                   TEXT    NOT NULL DEFAULT '',
+    role_bound              INTEGER NOT NULL DEFAULT 0,
+    bound_uid               TEXT    NOT NULL DEFAULT '',
+    bound_region            TEXT    NOT NULL DEFAULT '',
+    event_ended             INTEGER NOT NULL DEFAULT 0,
+    chapter_data_version    TEXT    NOT NULL DEFAULT '',
+    chapter_prop_version    TEXT    NOT NULL DEFAULT '',
+    next_open_at            INTEGER NOT NULL DEFAULT 0,
+    notices                 TEXT    NOT NULL DEFAULT '[]'
+);
+
+CREATE TABLE IF NOT EXISTS event_assets (
+    event_id      TEXT    NOT NULL,
+    chapter_id    INTEGER NOT NULL,
+    asset_key     TEXT    NOT NULL,
+    kind          TEXT    NOT NULL DEFAULT '',
+    url           TEXT    NOT NULL DEFAULT '',
+    local_path    TEXT    NOT NULL DEFAULT '',
+    sha256        TEXT    NOT NULL DEFAULT '',
+    bytes         INTEGER NOT NULL DEFAULT 0,
+    downloaded_at TEXT    NOT NULL DEFAULT (datetime('now','localtime')),
+    PRIMARY KEY (event_id, chapter_id, asset_key)
+);
 """
 
 
@@ -101,16 +153,43 @@ class Storage:
         """建立连接并初始化 schema（幂等）。"""
         if self._conn is not None:
             return self._conn
+        conn: sqlite3.Connection | None = None
+        db_existed = self._db_path.is_file()
         try:
             self._db_path.parent.mkdir(parents=True, exist_ok=True)
             conn = sqlite3.connect(self._db_path)
             conn.row_factory = sqlite3.Row
+            table_names = {
+                row[0]
+                for row in conn.execute(
+                    "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'"
+                ).fetchall()
+            }
+            current_version = int(conn.execute("PRAGMA user_version").fetchone()[0])
+            if (
+                db_existed
+                and table_names
+                and current_version < SCHEMA_VERSION
+                and self._db_path.resolve() == get_path_manager().db.resolve()
+            ):
+                # 迁移旧库前先做在线备份；备份失败将阻止 schema 变更。
+                from ..utils.backup_manager import backup_manager
+
+                backup_manager.backup_database()
             conn.execute("PRAGMA journal_mode=WAL")
             conn.execute("PRAGMA foreign_keys=ON")
             conn.executescript(_SCHEMA)
+            if current_version < SCHEMA_VERSION:
+                conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
             conn.commit()
         except sqlite3.Error as exc:  # pragma: no cover - 环境相关
+            if conn is not None:
+                conn.close()
             raise StorageError(f"初始化数据库失败: {self._db_path}", detail=str(exc)) from exc
+        except Exception:
+            if conn is not None:
+                conn.close()
+            raise
         self._conn = conn
         return conn
 
@@ -286,6 +365,298 @@ class Storage:
             "images",
         )
 
+    # ------------------------------------------------------------------ #
+    #  活动页（event_chapters / event_assets）
+    # ------------------------------------------------------------------ #
+    def replace_event_snapshot(
+        self,
+        event_id: str,
+        meta: EventMeta,
+        chapters: Iterable[EventChapter],
+    ) -> tuple[int, int]:
+        """在单个事务内以本次快照完整替换某活动的章节与资源。
+
+        与旧的逐行 upsert 不同：快照中已不存在的章节/资源会被删除，避免旧数据
+        在离线导出时重新出现；事件级 meta 也一并写入 ``event_meta``。
+        """
+        chapter_list = list(chapters)
+        chapter_rows = [
+            (
+                event_id,
+                chapter.chapter_id,
+                chapter.title,
+                chapter.open_time,
+                chapter.show_time,
+                chapter.state,
+                json.dumps(chapter.raw, ensure_ascii=False),
+            )
+            for chapter in chapter_list
+        ]
+        asset_rows = [
+            (
+                event_id,
+                asset.chapter_id,
+                asset.key,
+                asset.kind,
+                asset.url,
+                asset.local_path,
+                asset.sha256,
+                asset.bytes,
+            )
+            for chapter in chapter_list
+            for asset in chapter.assets
+        ]
+        meta_row = (
+            event_id,
+            meta.source,
+            meta.fetched_at,
+            meta.guide,
+            int(meta.role_bound),
+            meta.bound_uid,
+            meta.bound_region,
+            int(meta.event_ended),
+            meta.chapter_data_version,
+            meta.chapter_prop_version,
+            meta.next_open_at,
+            json.dumps(meta.notices, ensure_ascii=False),
+        )
+        with self._cursor() as cur:
+            cur.execute("DELETE FROM event_assets WHERE event_id = ?", (event_id,))
+            cur.execute("DELETE FROM event_chapters WHERE event_id = ?", (event_id,))
+            if chapter_rows:
+                cur.executemany(
+                    """
+                    INSERT INTO event_chapters
+                        (event_id, chapter_id, title, open_time, show_time, state, raw)
+                    VALUES (?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    chapter_rows,
+                )
+            if asset_rows:
+                cur.executemany(
+                    """
+                    INSERT INTO event_assets
+                        (event_id, chapter_id, asset_key, kind, url, local_path,
+                         sha256, bytes)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    asset_rows,
+                )
+            cur.execute(
+                """
+                INSERT INTO event_meta
+                    (event_id, source, fetched_at, guide, role_bound, bound_uid,
+                     bound_region, event_ended, chapter_data_version,
+                     chapter_prop_version, next_open_at, notices)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(event_id) DO UPDATE SET
+                    source               = excluded.source,
+                    fetched_at           = excluded.fetched_at,
+                    guide                = excluded.guide,
+                    role_bound           = excluded.role_bound,
+                    bound_uid            = excluded.bound_uid,
+                    bound_region         = excluded.bound_region,
+                    event_ended          = excluded.event_ended,
+                    chapter_data_version = excluded.chapter_data_version,
+                    chapter_prop_version = excluded.chapter_prop_version,
+                    next_open_at         = excluded.next_open_at,
+                    notices              = excluded.notices
+                """,
+                meta_row,
+            )
+        return len(chapter_rows), len(asset_rows)
+
+    def load_event_meta(self, event_id: str) -> EventMeta | None:
+        """读取事件级元信息；旧库尚未迁移出记录时返回 None。"""
+        with self._cursor() as cur:
+            cur.execute("SELECT * FROM event_meta WHERE event_id = ?", (event_id,))
+            row = cur.fetchone()
+        if row is None:
+            return None
+        try:
+            notices = json.loads(row["notices"] or "[]")
+        except ValueError:
+            notices = []
+        if not isinstance(notices, list):
+            notices = []
+        return EventMeta(
+            event_id=event_id,
+            source=str(row["source"]),  # type: ignore[arg-type]
+            fetched_at=str(row["fetched_at"] or ""),
+            guide=str(row["guide"] or ""),
+            role_bound=bool(row["role_bound"]),
+            bound_uid=str(row["bound_uid"] or ""),
+            bound_region=str(row["bound_region"] or ""),
+            event_ended=bool(row["event_ended"]),
+            chapter_data_version=str(row["chapter_data_version"] or ""),
+            chapter_prop_version=str(row["chapter_prop_version"] or ""),
+            notices=[item for item in notices if isinstance(item, dict)],
+            next_open_at=int(row["next_open_at"] or 0),
+        )
+
+    def list_event_ids(self) -> list[str]:
+        """返回数据库中出现过的全部活动 ID（含只有旧章节/资源的记录）。"""
+        with self._cursor() as cur:
+            cur.execute(
+                """
+                SELECT event_id FROM event_meta
+                UNION
+                SELECT DISTINCT event_id FROM event_chapters
+                UNION
+                SELECT DISTINCT event_id FROM event_assets
+                ORDER BY event_id
+                """
+            )
+            return [str(row["event_id"]) for row in cur.fetchall()]
+
+    def update_event_asset_file(
+        self,
+        event_id: str,
+        chapter_id: int,
+        asset_key: str,
+        *,
+        local_path: str,
+        sha256: str,
+        byte_count: int,
+    ) -> bool:
+        """修复活动资源的本地路径/哈希/字节数（显式数据修复命令使用）。"""
+        with self._cursor() as cur:
+            cur.execute(
+                """
+                UPDATE event_assets
+                   SET local_path = ?, sha256 = ?, bytes = ?
+                 WHERE event_id = ? AND chapter_id = ? AND asset_key = ?
+                """,
+                (local_path, sha256, byte_count, event_id, chapter_id, asset_key),
+            )
+            return cur.rowcount > 0
+
+    def upsert_event_chapters(self, event_id: str, chapters: Iterable[EventChapter]) -> int:
+        """写入活动章节，返回新增条数（按 ``(event_id, chapter_id)`` 去重）。"""
+        rows = [
+            (
+                event_id,
+                chapter.chapter_id,
+                chapter.title,
+                chapter.open_time,
+                chapter.show_time,
+                chapter.state,
+                json.dumps(chapter.raw, ensure_ascii=False),
+            )
+            for chapter in chapters
+        ]
+        if not rows:
+            return 0
+        with self._cursor() as cur:
+            cur.execute("SELECT chapter_id FROM event_chapters WHERE event_id = ?", (event_id,))
+            existing = {int(row["chapter_id"]) for row in cur.fetchall()}
+            cur.executemany(
+                """
+                INSERT INTO event_chapters
+                    (event_id, chapter_id, title, open_time, show_time, state, raw)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(event_id, chapter_id) DO UPDATE SET
+                    title      = excluded.title,
+                    open_time  = excluded.open_time,
+                    show_time  = excluded.show_time,
+                    state      = excluded.state,
+                    raw        = excluded.raw,
+                    fetched_at = datetime('now','localtime')
+                """,
+                rows,
+            )
+            return sum(1 for row in rows if row[1] not in existing)
+
+    def upsert_event_assets(self, event_id: str, assets: Iterable[EventAsset]) -> int:
+        """写入活动资源，返回新增条数（按 ``(event_id, chapter_id, asset_key)`` 去重）。"""
+        rows = [
+            (
+                event_id,
+                asset.chapter_id,
+                asset.key,
+                asset.kind,
+                asset.url,
+                asset.local_path,
+                asset.sha256,
+                asset.bytes,
+            )
+            for asset in assets
+        ]
+        if not rows:
+            return 0
+        with self._cursor() as cur:
+            cur.execute(
+                "SELECT chapter_id, asset_key FROM event_assets WHERE event_id = ?",
+                (event_id,),
+            )
+            existing = {(int(row["chapter_id"]), str(row["asset_key"])) for row in cur.fetchall()}
+            cur.executemany(
+                """
+                INSERT INTO event_assets
+                    (event_id, chapter_id, asset_key, kind, url, local_path, sha256, bytes)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(event_id, chapter_id, asset_key) DO UPDATE SET
+                    kind          = excluded.kind,
+                    url           = excluded.url,
+                    local_path    = excluded.local_path,
+                    sha256        = excluded.sha256,
+                    bytes         = excluded.bytes,
+                    downloaded_at = datetime('now','localtime')
+                """,
+                rows,
+            )
+            return sum(1 for row in rows if (row[1], row[2]) not in existing)
+
+    def load_event_chapters(self, event_id: str) -> list[EventChapter]:
+        """读取活动的全部章节（按 chapter_id 升序）。"""
+        with self._cursor() as cur:
+            cur.execute(
+                "SELECT * FROM event_chapters WHERE event_id = ? ORDER BY chapter_id",
+                (event_id,),
+            )
+            rows = cur.fetchall()
+        chapters: list[EventChapter] = []
+        for row in rows:
+            try:
+                raw = json.loads(row["raw"] or "[]")
+            except ValueError:
+                raw = []
+            chapters.append(
+                EventChapter(
+                    event_id=event_id,
+                    chapter_id=int(row["chapter_id"]),
+                    title=str(row["title"]),
+                    open_time=int(row["open_time"]),
+                    show_time=int(row["show_time"]),
+                    state=str(row["state"]),  # type: ignore[arg-type]
+                    raw=[item for item in raw if isinstance(item, dict)]
+                    if isinstance(raw, list)
+                    else [],
+                )
+            )
+        return chapters
+
+    def load_event_assets(self, event_id: str) -> list[EventAsset]:
+        """读取活动的全部资源（按章节、资源键排序）。"""
+        with self._cursor() as cur:
+            cur.execute(
+                "SELECT * FROM event_assets WHERE event_id = ? ORDER BY chapter_id, asset_key",
+                (event_id,),
+            )
+            rows = cur.fetchall()
+        return [
+            EventAsset(
+                key=str(row["asset_key"]),
+                url=str(row["url"]),
+                kind=str(row["kind"]),  # type: ignore[arg-type]
+                chapter_id=int(row["chapter_id"]),
+                local_path=str(row["local_path"]),
+                sha256=str(row["sha256"]),
+                bytes=int(row["bytes"]),
+            )
+            for row in rows
+        ]
+
     def query_posts(self, *, limit: int | None = None, ascending: bool = False) -> list[PostItem]:
         """查询米游社用户发帖，默认按时间倒序。"""
         order = "ASC" if ascending else "DESC"
@@ -370,7 +741,15 @@ class Storage:
 
     def count_table(self, table: str) -> int:
         """统计任意已知表的行数。"""
-        if table not in {"news", "posts", "weibo", "tutorial", "images"}:
+        if table not in {
+            "news",
+            "posts",
+            "weibo",
+            "tutorial",
+            "images",
+            "event_chapters",
+            "event_assets",
+        }:
             raise StorageError(f"未知表名: {table}")
         return self._count_table(table)
 

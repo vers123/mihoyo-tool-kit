@@ -74,7 +74,7 @@ mihoyo-toolkit --gui          # GUI 图形界面（或 python -m mihoyo_toolkit 
 ### 功能列表
 
 CLI 模式启动后输入对应序号执行功能，输入 `0` 退出；GUI 模式通过左侧导航栏选择功能组。
-共 **9 个分组、44 项功能**。
+共 **10 个分组、50 项功能**。
 
 #### 米游社用户（4 项）
 
@@ -165,6 +165,17 @@ CLI 模式启动后输入对应序号执行功能，输入 `0` 退出；GUI 模�
 | 43 | 导出 JSON Feed | 从 SQLite 生成 JSON Feed v1.2 到 `output/news_feed.json` |
 | 44 | TXT 过滤 | 按关键词匹配提取行，支持精准/模糊匹配与时间排序 |
 
+#### 活动页（6 项）
+
+| 序号 | 功能 | 说明 |
+| :---: | ------ | ------ |
+| 45 | 抓取活动页 | 实时抓取配置中启用的活动页（Playwright 拦截接口） |
+| 46 | 抓取指定活动页 | 输入一个或多个活动 ID 实时抓取，并逐活动汇总 |
+| 47 | 重新导出活动页 | 从 SQLite 重新生成活动的 TXT / HTML（离线，不联网） |
+| 48 | 查看活动清单 | 列出配置、数据来源、抓取时间与章节/资源统计 |
+| 49 | 从 HAR 离线导入活动页 | 显式选择 HAR 文件，严格按活动 ID/域名匹配后解析落库 |
+| 50 | 修复活动资源元数据 | 先备份数据库，再按本地资源文件重算路径/哈希/字节数 |
+
 ### CLI 非交互参数
 
 除交互菜单外，`mihoyo-toolkit` 支持非交互执行（适合脚本 / Docker / CI）：
@@ -180,6 +191,10 @@ CLI 模式启动后输入对应序号执行功能，输入 `0` 退出；GUI 模�
 | `--clean` | 开关 | 清理缓存（`__pycache__` / 构建产物 / `logs/*.log` / dev 缓存） |
 | `--yes` | 开关 | 配合 `--clean` 跳过确认（构建脚本使用） |
 | `--har` | 开关 | 检查并更新 HAR：清理旧 HAR 并列出各站点当前生效文件 |
+| `--event {ID[,ID...],all}` | 抓取 | 实时抓取活动页（`[[sources.events]]` 中的活动 ID，可逗号分隔多个），有失败时退出码为 1 |
+| `--http` | 开关 | 配合 `--event`：不启动浏览器，仅用 `MIHOYO_EVENT_TOKEN` 直连接口 |
+| `--event-har ID HAR` | 离线导入 | 显式把 HAR 中匹配当前活动的接口响应解析并落库（不联网，来源标记为 `har`） |
+| `--event-repair` | 修复 | 先备份数据库，再用本地资源文件修复活动资源元数据（显式执行） |
 | `--gui` | 开关 | 启动图形界面 |
 | `--version` | 开关 | 打印版本号（纯查询，不创建目录） |
 
@@ -189,6 +204,10 @@ mihoyo-toolkit --fetch all --export-excel --count
 mihoyo-toolkit --export-feed rss
 mihoyo-toolkit --clean --yes
 mihoyo-toolkit --har
+mihoyo-toolkit --event e20261204album
+mihoyo-toolkit --event e20261204album --http
+mihoyo-toolkit --event-har e20261204album event.har
+mihoyo-toolkit --event-repair
 mihoyo-toolkit --version
 ```
 
@@ -213,8 +232,8 @@ GUI 采用 **PySide6** 框架，遵循 **MVC** 分层：
   点击卡片直达对应页面
 - **三态主题**：顶栏右侧分段控件切换「跟随系统 / 浅色 / 深色」，选择持久化到
   `data/ui_state.json`（工作区内，不写注册表）；浅色/深色均使用官网令牌
-- **11 个导航项**（不含首页）：米游社用户、原神新闻、原神英文版新闻、绝区零新闻、
-  星穹铁道新闻、其他抓取、微博、数据导出、TXT 过滤、系统工具、更新 HAR 文件
+- **12 个导航项**（不含首页）：米游社用户、原神新闻、原神英文版新闻、绝区零新闻、
+  星穹铁道新闻、其他抓取、微博、系统工具、更新 HAR 文件、数据导出、TXT 过滤、活动页
 - **思源黑体主字体**：全局界面字体使用思源黑体 CN（Source Han Sans CN），中文字形统一
 - **游戏字体主题化**：导航项使用各游戏专属字体（原神 Teyvat-Black、绝区零 ZZZ-System、
   星穹铁道 Star-Rail-Neue）
@@ -377,6 +396,7 @@ mihoyo-tool-kit/
 │       │   ├── config.py       #   ScrapeConfig
 │       │   ├── api_client.py   #   content_v2_user API 客户端（httpx）
 │       │   ├── news/           #   四站点新闻抓取（base + 4 子类）
+│       │   ├── events/         #   活动页抓取：base / album / HTTP / HAR 离线导入 / 持久化
 │       │   ├── user.py / weibo.py / baike.py / tutorial.py
 │       │   └── custom.py / model_downloader.py
 │       ├── extractors/         # 提取层（读库 → 导出 TXT）
@@ -387,7 +407,7 @@ mihoyo-tool-kit/
 │       │   └── feed.py         #   RSS / JSON Feed
 │       ├── cli/                # 命令行
 │       │   ├── registry.py     #   命令注册器
-│       │   ├── commands.py     #   44 项命令定义
+│       │   ├── commands.py     #   50 项命令定义
 │       │   └── menu.py         #   交互式菜单
 │       ├── gui/                # PySide6 MVC 图形界面
 │       │   ├── main_window.py / models.py / controllers.py / nav.py
@@ -481,6 +501,46 @@ Firefox 导出 HAR 文件；将 HAR 放入 `har/{scraper_name}/` 后重新运行
 `cookies.sqlite` 并注入 Playwright，无需每次手动登录（由 `config.toml` 的
 `[cookies].use_firefox` 控制）。
 
+> 注意：**会话 Cookie 不进 `cookies.sqlite`**。例如活动页接口依赖的 `e_hk4e_token`
+> 属于会话 Cookie，自动注入拿不到；请用环境变量 `MIHOYO_EVENT_TOKEN` 显式提供。
+
+### 活动页抓取
+
+`[[sources.events]]` 数组表可配置多个 `act.mihoyo.com` 活动页（2–5 个、同 album 结构），
+每个活动按活动 ID 严格隔离接口响应、文件结果与数据库记录。
+**实时抓取必须本次成功**，不会自动回退旧 HAR；登录态只接受环境变量
+`MIHOYO_EVENT_TOKEN`（`e_hk4e_token` 的值），不再从 Firefox Cookie 隐式读取。
+
+流程为「Playwright 打开页面 → 仅拦截当前活动域名+路径的 `/index` 与 `/chapter/list` →
+解析 → 复用/下载资源 → 写 JSON / TXT / HTML → 在一个事务内替换该活动的 SQLite 快照」。
+
+- 结果文件：`data/results/events/<活动ID>/`（`raw/*.json`、`meta.json`、`album.txt`、`album.html`）
+- 图片 / 音频：`data/assets/events/<活动ID>/<章节ID>/`
+- 数据库：`event_meta` / `event_chapters` / `event_assets`；每次落库以最新快照替换，
+  已删除的章节/资源不会残留，`meta.json` 记录 `source`（`browser` / `http` / `har` / `legacy`）
+- 资源复用：同一活动/章节/资源键、URL 未变且本地文件 SHA-256 与记录一致时跳过网络下载；
+  仍保持单线程与 `0.2s` 间隔
+- 性能与修复：`--event-repair` 会先备份数据库，再按本地文件重算路径/哈希/字节数
+- 备份与迁移：启动时若旧库 schema 版本落后，会先在 `data/backups/` 在线备份，再执行
+  无损 schema 迁移（`PRAGMA user_version=2`）；破坏性修复只走显式命令
+- 兼容迁移：旧 `event_chapters` / `event_assets` 数据保留；缺少 `event_meta` 的旧库
+  离线导出时回退读取旧 `meta.json`，来源标记为 `legacy`
+
+```bash
+# 实时浏览器拦截（需要 MIHOYO_EVENT_TOKEN）
+export MIHOYO_EVENT_TOKEN=<e_hk4e_token 值>
+mihoyo-toolkit --event e20261204album
+mihoyo-toolkit --event e20261204album,e2027xxxx
+# 不启动浏览器，仅用 MIHOYO_EVENT_TOKEN 直连接口
+mihoyo-toolkit --event e20261204album --http
+# 抓取全部启用的活动（有失败时退出码为 1，逐活动打印摘要）
+mihoyo-toolkit --event all
+# 显式离线导入 HAR：严格按活动 ID、api_host 与接口路径匹配
+mihoyo-toolkit --event-har e20261204album path/to/event.har
+# 显式修复本地资源元数据（先备份数据库）
+mihoyo-toolkit --event-repair
+```
+
 ### 公开 API 与版本策略
 
 本项目遵循 [语义化版本 2.0.0](https://semver.org/lang/zh-CN/)。按规范第 1 条，
@@ -488,7 +548,7 @@ Firefox 导出 HAR 文件；将 HAR 放入 `har/{scraper_name}/` 后重新运行
 
 | 面 | 内容 |
 | ------ | ------ |
-| CLI 命令与参数 | 44 项命令的 `key` 与分组、`--fetch` / `--export-feed` / `--har` 等参数取值 |
+| CLI 命令与参数 | 50 项命令的 `key` 与分组、`--fetch` / `--export-feed` / `--har` / `--event*` 等参数取值 |
 | Python 包 API | `core` / `scrapers` / `extractors` / `exporters` / `cli` / `gui` / `utils` 各自 `__all__` 列出的符号 |
 | 配置格式 | `config.toml` 小节与字段、`MIHOYO_*` 环境变量与加载优先级 |
 | 数据与目录约定 | `data/toolkit.db` 表结构、`data/html/{game}_news.html`、`data/results/<来源>/*.txt`、`output/*`、`logs/*`、`har/*` |
@@ -611,10 +671,10 @@ mihoyo-toolkit --gui            # PySide6 GUI
 
 ### Features
 
-The toolkit ships **44 functions across 9 groups**: miyoushe user posts, Genshin (CN/EN) /
-ZZZ / Star Rail news fetching & extraction, other scraping (baike / tutorial / custom /
-model download), Weibo, system tools (incl. HAR cleanup), and data export
-(Excel / RSS / JSON / TXT filter).
+The toolkit ships **50 functions across 10 groups**: event-page fetching/offline import,
+miyoushe user posts, Genshin (CN/EN) / ZZZ / Star Rail news fetching & extraction,
+other scraping (baike / tutorial / custom / model download), Weibo, system tools
+(incl. HAR cleanup), and data export (Excel / RSS / JSON / TXT filter).
 
 **News coverage** (unified `content_v2_user` API):
 
@@ -635,6 +695,9 @@ mihoyo-toolkit --count
 mihoyo-toolkit --filter
 mihoyo-toolkit --migrate
 mihoyo-toolkit --har
+mihoyo-toolkit --event e20261204album
+mihoyo-toolkit --event-har e20261204album event.har
+mihoyo-toolkit --event-repair
 mihoyo-toolkit --gui
 mihoyo-toolkit --version
 ```

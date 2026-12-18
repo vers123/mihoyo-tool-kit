@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from .base import BasePage
+from .events import EventsPage
 from .filter import FilterPage
 from .har import HarPage
 from .home import HomeCard, HomePage
@@ -15,6 +16,7 @@ from .weibo import WeiboPage
 
 __all__ = [
     "BasePage",
+    "EventsPage",
     "ExportPage",
     "FilterPage",
     "HarPage",

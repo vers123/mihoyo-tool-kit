@@ -18,11 +18,7 @@ from typing import Any
 
 from PySide6.QtCore import QThread, Signal
 
-from ..core.exceptions import MihoyoError
-
-
-class TaskCancelledError(Exception):
-    """协作式取消：由输出流在检测到中断标志时抛出。"""
+from ..core.exceptions import MihoyoError, TaskCancelledError
 
 
 class _SignalStream(io.TextIOBase):

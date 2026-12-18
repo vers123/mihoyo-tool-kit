@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from functools import wraps
 from typing import Any, TypeVar
 
-from tenacity import retry, retry_if_exception_type, stop_after_attempt, wait_fixed
+from tenacity import retry, retry_if_exception, stop_after_attempt, wait_fixed
 
 from ..core.config import get_settings
 
@@ -37,21 +37,28 @@ def current_policy() -> RetryPolicy:
 
 def with_retry(
     exception_types: type[BaseException] | tuple[type[BaseException], ...] = Exception,
+    *,
+    non_retryable: type[BaseException] | tuple[type[BaseException], ...] = (),
 ) -> Callable[[F], F]:
     """装饰器：按当前配置对函数重试（配置在每次调用时读取）。
 
     Args:
         exception_types: 触发重试的异常类型；默认 ``Exception``（与 tenacity 默认一致）。
+        non_retryable: 即使属于 ``exception_types`` 也不重试的异常类型。
     """
 
     def decorator(func: F) -> F:
         @wraps(func)
         def wrapper(*args: Any, **kwargs: Any) -> Any:
             policy = current_policy()
+
+            def _should_retry(exc: BaseException) -> bool:
+                return isinstance(exc, exception_types) and not isinstance(exc, non_retryable)
+
             decorated = retry(
                 stop=stop_after_attempt(policy.max_attempts),
                 wait=wait_fixed(policy.delay),
-                retry=retry_if_exception_type(exception_types),
+                retry=retry_if_exception(_should_retry),
                 reraise=True,
             )(func)
             return decorated(*args, **kwargs)

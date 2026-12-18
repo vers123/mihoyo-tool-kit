@@ -9,6 +9,38 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **活动页抓取能力**：`[[sources.events]]` 配置、Playwright 浏览器拦截与 `--http` 直连模式，
+  支持相册类活动解析、资源下载、TXT / HTML / 原始 JSON 输出。
+- **严格离线 HAR 导入**：`--event-har <ID> <HAR>` 按活动 ID、域名和接口路径筛选响应，
+  记录真实来源与采集时间，不伪装为实时抓取。
+- **显式数据修复**：`--event-repair` 先在线备份数据库，再按本地资源文件修复路径、
+  SHA-256 与字节数；对应 GUI 页面按钮与交互菜单命令。
+- **按活动操作与摘要**：`--event ID[,ID...]`、`--event all` 逐活动输出成功/失败，
+  有失败时返回非 0；GUI 活动页支持选中行抓取/导出、抓取全部启用与状态表格。
+- **数据库迁移**：`event_meta` 表与 `PRAGMA user_version=2`；旧库启动时自动备份后无损迁移。
+
+### Changed
+
+- **活动快照替换语义**：每次落库在单事务中替换该活动的章节、资源与元信息，
+  删除快照中已不存在的旧记录；`event_meta` 保存来源、采集时间等事件级信息。
+- **资源复用**：同一活动/章节/资源键、URL 未变且本地文件哈希与记录一致时跳过网络下载，
+  并补齐同 URL 复用资源的 `sha256` / `bytes`；仍保持单线程与限速。
+- **登录态收敛**：活动接口只接受 `MIHOYO_EVENT_TOKEN`，停止读取 Firefox Cookie 中的
+  `e_hk4e_token`，也不再为活动页自动录制/回退 HAR。
+- **重试策略**：`with_retry` 支持排除不可重试子类；活动抓取对网络/抓取错误重试，
+  但不对 `AuthError` 等重复请求。
+- **内容与文档**：README 同步 50 条命令/12 个导航项、活动页严格离线流程与 HAR 策略；
+  `config.toml` 清空个人 UID 示例并更新版本注释。
+
+### Fixed
+
+- 活动接口拦截与 HAR 读取不再跨活动/跨域名串数据。
+- 活动页响应等待改用 Playwright 等待 API，修复同步事件循环下 `time.sleep` 空等。
+- 下载失败、禁用下载或同 URL 复用时不再清空/遗漏已有资源元数据。
+- `--event all` 全部失败时不再返回成功退出码；GUI 逐活动展示失败结果。
+
 ## [3.3.1] - 2026-11-24
 
 补丁版本（SemVer PATCH）：修复 GUI 主题切换卡顿，无行为/配置变更。

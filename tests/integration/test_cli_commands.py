@@ -7,8 +7,9 @@ from pathlib import Path
 import mihoyo_toolkit.cli.commands as commands
 from mihoyo_toolkit.cli.commands import NEWS_GROUPS
 from mihoyo_toolkit.cli.registry import registry
+from mihoyo_toolkit.scrapers.events import EventBatchResult, EventRepairReport
 
-EXPECTED_COMMAND_COUNT = 44
+EXPECTED_COMMAND_COUNT = 50
 
 
 def test_commands_are_registered() -> None:
@@ -35,6 +36,12 @@ def test_expected_keys_present() -> None:
         "export.rss",
         "export.json",
         "export.filter",
+        "event.fetch",
+        "event.fetch_selected",
+        "event.export",
+        "event.list",
+        "event.import_har",
+        "event.repair",
     ):
         assert registry.get(key).key == key
 
@@ -108,6 +115,11 @@ def test_all_handlers_execute(monkeypatch, tmp_home: Path) -> None:
     monkeypatch.setattr(commands, "export_news_excel", lambda: tmp_home / "out.xlsx")
     monkeypatch.setattr(commands, "generate_rss_feed", lambda: tmp_home / "feed.xml")
     monkeypatch.setattr(commands, "generate_json_feed", lambda: tmp_home / "feed.json")
+    monkeypatch.setattr(commands, "run_all_events", lambda **_: EventBatchResult([]))
+    monkeypatch.setattr(commands, "run_events", lambda *_a, **_k: EventBatchResult([]))
+    monkeypatch.setattr(commands, "export_event", lambda *_a: [])
+    monkeypatch.setattr(commands, "import_event_har", lambda *_a: None)
+    monkeypatch.setattr(commands, "repair_event_data", lambda: EventRepairReport())
     monkeypatch.setattr("builtins.input", lambda *_: "")
 
     for command in registry.all():

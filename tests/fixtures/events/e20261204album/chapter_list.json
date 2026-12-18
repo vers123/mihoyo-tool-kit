@@ -1,0 +1,341 @@
+{
+  "retcode": 0,
+  "message": "OK",
+  "data": {
+    "chapters": [
+      {
+        "chapter_id": 1,
+        "contents": [
+          {
+            "key": "chapter_1_title",
+            "value": "旅行者"
+          },
+          {
+            "key": "chapter_1_icon",
+            "value": "https://fastcdn.mihoyo.com/mi18n/hk4e_cn/m20261010hy1hps9zwg/upload/c322a8cb58e7678f1161d0dcdacfa1f7_7545062719761582273.png"
+          },
+          {
+            "key": "chapter_home_cover_1",
+            "value": "https://fastcdn.mihoyo.com/mi18n/hk4e_cn/m20261010hy1hps9zwg/upload/dc4510cf89633890d505e3088adc85ac_636165237879014492.png"
+          },
+          {
+            "key": "chapter_bgm_1",
+            "value": "https://fastcdn.mihoyo.com/static-resource-v2/2026/11/17/88cbbf04abd6d77dc3528ccb19ed184b_6727337554060555283.mp3"
+          },
+          {
+            "key": "chapter_1_cover_1",
+            "value": "https://fastcdn.mihoyo.com/mi18n/hk4e_cn/m20261010hy1hps9zwg/upload/102f500330d0fa670746f5f7237ce044_5220779665468822511.jpg"
+          },
+          {
+            "key": "chapter_1_content_1",
+            "value": "https://fastcdn.mihoyo.com/mi18n/hk4e_cn/m20261010hy1hps9zwg/upload/bab55cb57713b141eeef0a40b3b4224d_5031058172150711265.jpg"
+          },
+          {
+            "key": "chapter_1_content_2",
+            "value": "https://fastcdn.mihoyo.com/mi18n/hk4e_cn/m20261010hy1hps9zwg/upload/2ea2f85640f16c061350b61dc75e1970_2297694071251856818.jpg"
+          },
+          {
+            "key": "chapter_1_content_3",
+            "value": "https://fastcdn.mihoyo.com/mi18n/hk4e_cn/m20261010hy1hps9zwg/upload/251ca715444f5638c2b3cdbeae3f01f0_9031447144184152052.jpg"
+          },
+          {
+            "key": "chapter_1_content_4",
+            "value": "https://fastcdn.mihoyo.com/mi18n/hk4e_cn/m20261010hy1hps9zwg/upload/474e706a9af8bd678064274eff813f39_5555690355925933104.jpg"
+          },
+          {
+            "key": "chapter_1_content_5",
+            "value": "https://fastcdn.mihoyo.com/mi18n/hk4e_cn/m20261010hy1hps9zwg/upload/e1ede652181df33891a436b3d19fd455_4745785008095307582.jpg"
+          },
+          {
+            "key": "chapter_1_content_6",
+            "value": "https://fastcdn.mihoyo.com/mi18n/hk4e_cn/m20261010hy1hps9zwg/upload/726465da27aa25eb60951996eb77f804_3007423116815848860.jpg"
+          },
+          {
+            "key": "chapter_1_content_7",
+            "value": "https://fastcdn.mihoyo.com/mi18n/hk4e_cn/m20261010hy1hps9zwg/upload/0250ca3823e30935d0a750b0d6d23f9a_2037057288094812816.jpg"
+          },
+          {
+            "key": "chapter_1_content_8",
+            "value": "https://fastcdn.mihoyo.com/mi18n/hk4e_cn/m20261010hy1hps9zwg/upload/92ab7f77a3d79bdf0e187f8db76c8d99_5518231599170394966.jpg"
+          },
+          {
+            "key": "chapter_1_content_9",
+            "value": "https://fastcdn.mihoyo.com/mi18n/hk4e_cn/m20261010hy1hps9zwg/upload/0ec2bc429745e7c8d44e3c3370daacf7_2453555004068404061.jpg"
+          },
+          {
+            "key": "chapter_1_content_10",
+            "value": "https://fastcdn.mihoyo.com/mi18n/hk4e_cn/m20261010hy1hps9zwg/upload/b2892d73207b6e1479e5ad10e1ef4b53_6764437505235818139.jpg"
+          },
+          {
+            "key": "chapter_1_content_11",
+            "value": "https://fastcdn.mihoyo.com/mi18n/hk4e_cn/m20261010hy1hps9zwg/upload/9aa1717818227cea8c9380adcb8f7645_8642008289373723512.jpg"
+          },
+          {
+            "key": "chapter_1_content_12",
+            "value": "https://fastcdn.mihoyo.com/mi18n/hk4e_cn/m20261010hy1hps9zwg/upload/e5542589f56e422a94eedbc0ba8c74c5_7777617998614390841.jpg"
+          }
+        ],
+        "show_time": "1796382000",
+        "open_time": "1796382000",
+        "chapter_score2000_pics": [
+          {
+            "key": "chapter_score2000_not_match_1_1",
+            "value": ""
+          },
+          {
+            "key": "chapter_score2000_not_match_1_2",
+            "value": ""
+          }
+        ]
+      },
+      {
+        "chapter_id": 2,
+        "contents": [
+          {
+            "key": "chapter_2_title",
+            "value": "派蒙"
+          },
+          {
+            "key": "chapter_2_icon",
+            "value": "https://fastcdn.mihoyo.com/mi18n/hk4e_cn/m20261010hy1hps9zwg/upload/796836165d4cc710432722d7e2e2cd36_701535206485612611.png"
+          },
+          {
+            "key": "chapter_home_cover_2",
+            "value": ""
+          },
+          {
+            "key": "chapter_bgm_2",
+            "value": "https://fastcdn.mihoyo.com/static-resource-v2/2026/11/17/88cbbf04abd6d77dc3528ccb19ed184b_6727337554060555283.mp3"
+          },
+          {
+            "key": "chapter_2_cover_1",
+            "value": "https://fastcdn.mihoyo.com/mi18n/hk4e_cn/m20261010hy1hps9zwg/upload/fef974902cafe190d3b9d6d5624097e8_4803893458190634451.jpg"
+          },
+          {
+            "key": "chapter_2_content_1",
+            "value": "https://fastcdn.mihoyo.com/mi18n/hk4e_cn/m20261010hy1hps9zwg/upload/3aa16a66eebea9a618715cdae5b8331e_3469775162669525898.jpg"
+          },
+          {
+            "key": "chapter_2_content_2",
+            "value": "https://fastcdn.mihoyo.com/mi18n/hk4e_cn/m20261010hy1hps9zwg/upload/67c2311388907b2855963087e4c16d55_1695988816410413365.jpg"
+          },
+          {
+            "key": "chapter_2_content_3",
+            "value": "https://fastcdn.mihoyo.com/mi18n/hk4e_cn/m20261010hy1hps9zwg/upload/8ca6eb66da1cb3a2c5e8df8018fd1331_6198671623125046308.jpg"
+          },
+          {
+            "key": "chapter_2_content_4",
+            "value": "https://fastcdn.mihoyo.com/mi18n/hk4e_cn/m20261010hy1hps9zwg/upload/df4bc1471a45b8d849d4bf1043c4f88a_7002042242170472436.jpg"
+          },
+          {
+            "key": "chapter_2_content_5",
+            "value": "https://fastcdn.mihoyo.com/mi18n/hk4e_cn/m20261010hy1hps9zwg/upload/5abaa0556450f9428066cf704d1ecaff_6909558437953270978.jpg"
+          },
+          {
+            "key": "chapter_2_content_6",
+            "value": "https://fastcdn.mihoyo.com/mi18n/hk4e_cn/m20261010hy1hps9zwg/upload/b2ee579b7c97a9b81a4ac27d9e303827_6011501868531130263.jpg"
+          },
+          {
+            "key": "chapter_2_content_7",
+            "value": "https://fastcdn.mihoyo.com/mi18n/hk4e_cn/m20261010hy1hps9zwg/upload/cacaf8699a9f87fc4712798b77236c25_8884280155206890240.jpg"
+          },
+          {
+            "key": "chapter_2_content_8",
+            "value": "https://fastcdn.mihoyo.com/mi18n/hk4e_cn/m20261010hy1hps9zwg/upload/e1781c0b5bd46c0404ce23e756d66e89_8047426084947978785.jpg"
+          }
+        ],
+        "show_time": "1796382000",
+        "open_time": "1796382000",
+        "chapter_score2000_pics": [
+          {
+            "key": "chapter_score2000_not_match_2_1",
+            "value": ""
+          },
+          {
+            "key": "chapter_score2000_not_match_2_2",
+            "value": ""
+          }
+        ]
+      },
+      {
+        "chapter_id": 3,
+        "contents": [
+          {
+            "key": "chapter_3_title",
+            "value": ""
+          },
+          {
+            "key": "chapter_3_icon",
+            "value": ""
+          },
+          {
+            "key": "chapter_home_cover_3",
+            "value": ""
+          },
+          {
+            "key": "chapter_bgm_3",
+            "value": ""
+          },
+          {
+            "key": "chapter_3_cover_1",
+            "value": ""
+          },
+          {
+            "key": "chapter_3_content_1",
+            "value": ""
+          },
+          {
+            "key": "chapter_3_content_2",
+            "value": ""
+          },
+          {
+            "key": "chapter_3_content_3",
+            "value": ""
+          },
+          {
+            "key": "chapter_3_content_4",
+            "value": ""
+          },
+          {
+            "key": "chapter_3_content_5",
+            "value": ""
+          },
+          {
+            "key": "chapter_3_content_6",
+            "value": ""
+          },
+          {
+            "key": "chapter_3_content_7",
+            "value": ""
+          },
+          {
+            "key": "chapter_3_content_8",
+            "value": ""
+          },
+          {
+            "key": "chapter_3_content_9",
+            "value": ""
+          },
+          {
+            "key": "chapter_3_content_10",
+            "value": ""
+          },
+          {
+            "key": "chapter_3_content_11",
+            "value": ""
+          },
+          {
+            "key": "chapter_3_content_12",
+            "value": ""
+          }
+        ],
+        "show_time": "1796382000",
+        "open_time": "1800014400",
+        "chapter_score2000_pics": [
+          {
+            "key": "chapter_score2000_not_match_3_1",
+            "value": ""
+          },
+          {
+            "key": "chapter_score2000_not_match_3_2",
+            "value": ""
+          }
+        ]
+      },
+      {
+        "chapter_id": 4,
+        "contents": [
+          {
+            "key": "chapter_4_title",
+            "value": ""
+          },
+          {
+            "key": "chapter_4_icon",
+            "value": ""
+          },
+          {
+            "key": "chapter_home_cover_4",
+            "value": ""
+          },
+          {
+            "key": "chapter_bgm_4",
+            "value": ""
+          },
+          {
+            "key": "chapter_4_cover_1",
+            "value": ""
+          },
+          {
+            "key": "chapter_4_content_1",
+            "value": ""
+          },
+          {
+            "key": "chapter_4_content_2",
+            "value": ""
+          },
+          {
+            "key": "chapter_4_content_3",
+            "value": ""
+          },
+          {
+            "key": "chapter_4_content_4",
+            "value": ""
+          },
+          {
+            "key": "chapter_4_content_5",
+            "value": ""
+          },
+          {
+            "key": "chapter_4_content_6",
+            "value": ""
+          },
+          {
+            "key": "chapter_4_content_7",
+            "value": ""
+          },
+          {
+            "key": "chapter_4_content_8",
+            "value": ""
+          },
+          {
+            "key": "chapter_4_content_9",
+            "value": ""
+          },
+          {
+            "key": "chapter_4_content_10",
+            "value": ""
+          },
+          {
+            "key": "chapter_4_content_11",
+            "value": ""
+          },
+          {
+            "key": "chapter_4_content_12",
+            "value": ""
+          },
+          {
+            "key": "chapter_4_content_13",
+            "value": ""
+          },
+          {
+            "key": "chapter_4_content_14",
+            "value": ""
+          }
+        ],
+        "show_time": "1796382000",
+        "open_time": "1800014400",
+        "chapter_score2000_pics": [
+          {
+            "key": "chapter_score2000_not_match_4_1",
+            "value": ""
+          },
+          {
+            "key": "chapter_score2000_not_match_4_2",
+            "value": ""
+          }
+        ]
+      }
+    ],
+    "explorations": []
+  }
+}

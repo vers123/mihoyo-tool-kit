@@ -156,6 +156,11 @@ class PathManager:
         return self.data / "results"
 
     @property
+    def assets(self) -> Path:
+        """下载资源根目录（图片 / 音频等二进制文件）。"""
+        return self.data / "assets"
+
+    @property
     def models(self) -> Path:
         return self.data / "models"
 
@@ -210,6 +215,7 @@ class PathManager:
             self.data,
             self.html,
             self.results,
+            self.assets,
             self.models,
             self.backups,
             self.logs,

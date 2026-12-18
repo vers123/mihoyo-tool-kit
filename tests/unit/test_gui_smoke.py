@@ -2,7 +2,7 @@
 
 覆盖 v2 声明的 GUI 关键路径，作为 ``gui/`` 的回归护栏：
 
-* 导航由 CLI 命令注册表派生，44 条命令恰好各有一个页面入口；
+* 导航由 CLI 命令注册表派生，50 条命令恰好各有一个页面入口；
 * 主窗口可构建，标题带版本号，导航项与页面一一对应；
 * 主题调色板与样式表可用，系统深浅色探测不抛异常；
 * ``TaskController`` 能把任务放到后台线程执行并回传结果；
@@ -149,6 +149,37 @@ def test_har_page_shows_site_urls_and_opens_page(qt_app: QApplication, monkeypat
         page.deleteLater()
 
     assert opened and opened[0].startswith("https://")
+
+
+def test_events_page_table_selection_and_refresh(qt_app: QApplication) -> None:
+    """活动页表格可按行选择活动，并能刷新回配置对应的清单。"""
+    from mihoyo_toolkit.gui.pages.events import EventRow, EventsPage
+
+    page = EventsPage()
+    try:
+        assert page.table_model is page.event_model
+        assert page.event_model.columnCount() == len(EventsPage.HEADERS)
+        page.event_model.set_rows(
+            [
+                EventRow(
+                    event_id="e-demo",
+                    enabled=True,
+                    parser="album",
+                    source="browser",
+                    fetched_at="2026-12-08 01:00:00",
+                    chapters=2,
+                    assets=3,
+                    next_open="-",
+                    page_url="https://example.com",
+                )
+            ]
+        )
+        page.table.selectRow(0)
+        assert page._selected_event_ids() == ["e-demo"]
+        page._refresh_list()
+        assert page.event_model.rowCount() == 0
+    finally:
+        page.deleteLater()
 
 
 def test_worker_runs_task_in_background(qt_app: QApplication) -> None:

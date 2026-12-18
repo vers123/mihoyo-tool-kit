@@ -13,11 +13,12 @@
 
 from __future__ import annotations
 
+import re
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 from pydantic_settings import (
     BaseSettings,
     PydanticBaseSettingsSource,
@@ -26,6 +27,8 @@ from pydantic_settings import (
 )
 
 from .paths import get_path_manager
+
+_EVENT_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 
 
 class AppSettings(BaseModel):
@@ -179,6 +182,48 @@ class NewsSources(BaseModel):
         return site
 
 
+class EventSource(BaseModel):
+    """单个活动页（``act.mihoyo.com``）配置。
+
+    ``[[sources.events]]`` 数组表，一个活动一条；新增同类活动只需加配置 + 解析器。
+    """
+
+    #: 活动 ID（URL 中的 ``e20261204album``），同时拼出接口路径 ``/event/<id>/``
+    id: str
+    #: 浏览器打开的活动页地址
+    url: str
+    api_host: str = "act-hk4e-api.mihoyo.com"
+    api_base_path: str = "/event/{id}"
+    #: 解析器名（见 ``scrapers.events.EVENT_PARSERS``）
+    parser: str = "album"
+    game: str = "hk4e"
+    game_biz: str = "hk4e_cn"
+    lang: str = "zh-cn"
+    #: 必须与 ``badge_region`` 成对，且等于登录账号绑定的游戏 UID；留空表示不传（实测更稳）
+    badge_uid: str = ""
+    badge_region: str = ""
+    #: 是否下载图片 / 音频到 ``data/assets``
+    download: bool = True
+    enabled: bool = True
+
+    @field_validator("id")
+    @classmethod
+    def _validate_event_id(cls, value: str) -> str:
+        """活动 ID 同时用作目录名与接口路径，禁止路径分隔符和越界写法。"""
+        normalized = value.strip()
+        if not _EVENT_ID_RE.fullmatch(normalized):
+            raise ValueError(
+                "活动 id 只能包含字母、数字、点、下划线和连字符，且必须以字母或数字开头"
+            )
+        return normalized
+
+    @model_validator(mode="after")
+    def _validate_badge_pair(self) -> EventSource:
+        if bool(self.badge_uid) != bool(self.badge_region):
+            raise ValueError("badge_uid 与 badge_region 必须同时配置或同时留空")
+        return self
+
+
 class SourcesSettings(BaseModel):
     """所有数据来源配置。"""
 
@@ -186,6 +231,21 @@ class SourcesSettings(BaseModel):
     baike: BaikeSource
     weibo: WeiboSource
     news: NewsSources
+    #: 活动页列表（可选；TOML 用 ``[[sources.events]]``）
+    events: list[EventSource] = Field(default_factory=list)
+
+    @field_validator("events")
+    @classmethod
+    def _unique_event_ids(cls, value: list[EventSource]) -> list[EventSource]:
+        seen: set[str] = set()
+        duplicates: set[str] = set()
+        for source in value:
+            if source.id in seen:
+                duplicates.add(source.id)
+            seen.add(source.id)
+        if duplicates:
+            raise ValueError(f"活动 id 重复: {', '.join(sorted(duplicates))}")
+        return value
 
 
 class ToolkitSettings(BaseSettings):
@@ -261,6 +321,7 @@ __all__ = [
     "BackupSettings",
     "BaikeSource",
     "CookieSettings",
+    "EventSource",
     "FetchSettings",
     "HarSettings",
     "IncrementalSettings",

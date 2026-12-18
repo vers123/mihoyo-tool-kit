@@ -1,5 +1,5 @@
 # ============================================================
-#  米游社工具箱 v3.2.1 配置文件
+#  米游社工具箱配置文件（版本号以 pyproject.toml 为准）
 #  由 pydantic-settings 加载，支持环境变量覆盖（前缀 MIHOYO_）
 #  例：MIHOYO_FETCH__HEADLESS=false
 # ============================================================
@@ -43,7 +43,7 @@ max_backups = 10
 use_firefox = true
 
 [har]
-# 浏览器回退抓取时自动录制 API 的 HAR（仅对 user/weibo/新闻等有 API 拦截的抓取器生效）
+# 浏览器回退抓取时自动录制 API 的 HAR（仅对 user/weibo/新闻等有 API 拦截的抓取器生效；活动页不自动录制）
 auto_update = true
 # 每个抓取器保留的自动录制 HAR 文件数量（手动导出的 HAR 不受影响）
 max_files = 3
@@ -147,3 +147,31 @@ detail_url_pattern = "/news/{iInfoId}"
 poster_ext_key = "news-poster"
 results_subdir = "starrail"
 expected_total = 822
+
+# ============================================================
+#  活动页（act.mihoyo.com；可配多个：[[sources.events]]）
+#  说明：实时抓取必须本次成功，不会自动回退旧 HAR；
+#        登录态只读取环境变量 MIHOYO_EVENT_TOKEN（e_hk4e_token 的值）。
+#        离线导入：mihoyo-toolkit --event-har <活动ID> <HAR文件>
+#        修复本地资源元数据：mihoyo-toolkit --event-repair
+# ============================================================
+[[sources.events]]
+# 活动 ID（URL 里的 e20261204album），同时拼出接口路径 /event/<id>/
+id = "e20261204album"
+url = "https://act.mihoyo.com/ys/event/e20261204album/index.html?game_biz=hk4e_cn&mhy_auth_required=true"
+api_host = "act-hk4e-api.mihoyo.com"
+api_base_path = "/event/{id}"
+parser = "album"
+game = "hk4e"
+game_biz = "hk4e_cn"
+lang = "zh-cn"
+# 可选的角色校验参数：badge_uid 与 badge_region 必须成对配置；
+# 留空则完全不传（不要把个人游戏 UID 提交到公开仓库）
+badge_uid = ""
+badge_region = ""
+download = true
+enabled = true
+#
+# 登录态：该接口必须登录。e_hk4e_token 是会话 Cookie，不写入本配置；
+# 请把它的值放进环境变量 MIHOYO_EVENT_TOKEN：
+#   浏览器模式会注入为 .mihoyo.com Cookie，--http 模式直接作为 Cookie 使用。

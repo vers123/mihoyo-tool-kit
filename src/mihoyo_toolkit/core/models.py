@@ -14,6 +14,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 GameKey = Literal["genshin", "genshin_en", "zzz", "starrail"]
+EventOrigin = Literal["browser", "http", "har", "legacy"]
 
 
 class NewsItem(BaseModel):
@@ -135,6 +136,62 @@ class ImageItem(BaseModel):
         return self.image_url
 
 
+class EventAsset(BaseModel):
+    """活动页资源（图片 / 音频）。"""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    #: ``contents`` 里的原始 key，如 ``chapter_1_content_3``
+    key: str
+    url: str
+    #: 资源类型：image / audio / other
+    kind: Literal["image", "audio", "other"] = "image"
+    chapter_id: int = 0
+    #: 相对 ``data/`` 的本地路径；未下载时为空串
+    local_path: str = ""
+    sha256: str = ""
+    bytes: int = 0
+
+
+class EventChapter(BaseModel):
+    """活动页章节。"""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    event_id: str
+    chapter_id: int
+    title: str = ""
+    #: unix 秒
+    open_time: int = 0
+    show_time: int = 0
+    #: open / locked
+    state: Literal["open", "locked"] = "locked"
+    assets: list[EventAsset] = Field(default_factory=list)
+    #: 原始 ``contents`` 键值对（保留未识别字段，便于排查）
+    raw: list[dict[str, Any]] = Field(default_factory=list, repr=False)
+
+
+class EventMeta(BaseModel):
+    """活动页元信息（来自 ``/index``）。"""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    event_id: str
+    #: 快照来源：browser / http / har / legacy（迁移前旧数据）
+    source: EventOrigin = "legacy"
+    fetched_at: str = ""
+    guide: str = ""
+    role_bound: bool = False
+    bound_uid: str = ""
+    bound_region: str = ""
+    event_ended: bool = False
+    chapter_data_version: str = ""
+    chapter_prop_version: str = ""
+    notices: list[dict[str, Any]] = Field(default_factory=list)
+    #: 最近一个未开放章节的开放时间（unix 秒）；0 表示没有待开放章节
+    next_open_at: int = 0
+
+
 class ChangelogEntry(BaseModel):
     """教程更新日志条目。"""
 
@@ -162,6 +219,10 @@ ENTITY_TABLES: dict[str, str] = {
 __all__ = [
     "ENTITY_TABLES",
     "ChangelogEntry",
+    "EventAsset",
+    "EventChapter",
+    "EventMeta",
+    "EventOrigin",
     "GameKey",
     "ImageItem",
     "NewsItem",

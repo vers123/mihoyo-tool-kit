@@ -13,7 +13,7 @@ import re
 import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager, suppress
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Literal
 
 from ..core.exceptions import ScraperError
 from ..utils.cookie_loader import load_firefox_cookies
@@ -27,6 +27,9 @@ if TYPE_CHECKING:  # pragma: no cover
 logger = get_module_logger("browser")
 
 DEFAULT_BROWSER_ARGS = ["--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage"]
+
+#: ``page.goto`` 的等待策略
+WaitUntil = Literal["commit", "domcontentloaded", "load", "networkidle"]
 
 
 def _har_url_filter(keywords: list[str]) -> re.Pattern[str]:
@@ -148,9 +151,14 @@ class BrowserSession:
     # ------------------------------------------------------------------ #
     #  页面操作
     # ------------------------------------------------------------------ #
-    def goto(self, url: str | None = None) -> None:
-        """打开页面并等待网络空闲。"""
-        self.page.goto(url or self.config.url, timeout=self.config.timeout)
+    def goto(self, url: str | None = None, *, wait_until: WaitUntil = "load") -> None:
+        """打开页面并等待网络空闲。
+
+        Args:
+            wait_until: 传给 ``page.goto`` 的等待策略；重资源页面可用
+                ``"domcontentloaded"`` 避免卡在图片 / 模型下载上。
+        """
+        self.page.goto(url or self.config.url, timeout=self.config.timeout, wait_until=wait_until)
         with suppress(Exception):  # pragma: no cover - 部分站点永不 idle
             self.page.wait_for_load_state("networkidle")
         time.sleep(self.config.wait_seconds)
@@ -227,4 +235,4 @@ def open_browser(config: ScrapeConfig) -> Iterator[BrowserSession]:
         session.stop()
 
 
-__all__ = ["DEFAULT_BROWSER_ARGS", "BrowserSession", "open_browser"]
+__all__ = ["DEFAULT_BROWSER_ARGS", "BrowserSession", "WaitUntil", "open_browser"]

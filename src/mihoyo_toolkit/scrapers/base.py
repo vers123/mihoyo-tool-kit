@@ -27,6 +27,9 @@ T = TypeVar("T")
 
 logger = get_module_logger("scraper")
 
+#: 活动页登录 token 的环境变量名（Firefox cookies.sqlite 通常不含该会话 Cookie）
+EVENT_TOKEN_ENV = "MIHOYO_EVENT_TOKEN"
+
 
 class BaseScraper(ABC, Generic[T]):
     """抓取器基类。
@@ -55,6 +58,12 @@ class BaseScraper(ABC, Generic[T]):
     def parse(self, html: str) -> list[T]:
         """从 HTML 解析条目（不使用 API 拦截时必须实现）。"""
         raise NotImplementedError("未使用 API 拦截的子类必须实现 parse")
+
+    def prepare_session(self, session: BrowserSession) -> None:
+        """会话就绪后的扩展点（此时 page 已创建，可补充 Cookie 等）。
+
+        默认不做事；需要额外登录态的子类覆写。
+        """
 
     # ------------------------------------------------------------------ #
     #  API 拦截
@@ -115,11 +124,16 @@ class BaseScraper(ABC, Generic[T]):
         """执行抓取：打开页面 → 拦截 API → 滚动 → 保存 HTML。返回 HTML。"""
         logger.info("启动抓取: %s (%s)", self.config.url, self.name)
         with BrowserSession(self.config) as session:
+            self.prepare_session(session)
             self.setup_api_interception(session)
-            session.goto()
+            self._goto(session)
             html = self._process_page(session, on_progress=on_progress)
             self.save_html(html)
         return html
+
+    def _goto(self, session: BrowserSession) -> None:
+        """打开目标页面（重资源页面可覆写以降低等待策略）。"""
+        session.goto()
 
     def _process_page(
         self, session: BrowserSession, *, on_progress: Callable[[int], None] | None = None
@@ -162,4 +176,4 @@ class BaseScraper(ABC, Generic[T]):
         return None
 
 
-__all__ = ["BaseScraper"]
+__all__ = ["EVENT_TOKEN_ENV", "BaseScraper"]

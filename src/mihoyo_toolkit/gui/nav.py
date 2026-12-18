@@ -26,6 +26,7 @@ from ..cli.commands import registry as cli_registry
 from ..cli.registry import CommandRegistry
 from ..core.exceptions import GuiError
 from .pages import (
+    EventsPage,
     ExportPage,
     FilterPage,
     HarPage,
@@ -41,6 +42,7 @@ PageFactory = Callable[[], QWidget]
 
 #: 注册表分组名 → 页面工厂（分组名必须与注册表一致）
 _GROUP_FACTORIES: dict[str, PageFactory] = {
+    "活动页": EventsPage,
     "米游社用户": UserPostsPage,
     "原神新闻": partial(NewsPage, "genshin"),
     "原神英文版新闻": partial(NewsPage, "genshin_en"),

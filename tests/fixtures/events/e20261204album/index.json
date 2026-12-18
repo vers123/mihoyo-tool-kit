@@ -1,0 +1,28 @@
+{
+  "retcode": 0,
+  "message": "OK",
+  "data": {
+    "guide": "init",
+    "notices": [
+      {
+        "id": 102,
+        "category": "official",
+        "type": "chapter_open",
+        "content": "「派蒙」篇章已开放"
+      },
+      {
+        "id": 101,
+        "category": "official",
+        "type": "chapter_open",
+        "content": "「旅行者」篇章已开放"
+      }
+    ],
+    "role_bound": false,
+    "bound_uid": "0",
+    "bound_region": "",
+    "need_bind_role": false,
+    "event_ended": false,
+    "chapter_data_version": "1",
+    "chapter_prop_version": "1"
+  }
+}

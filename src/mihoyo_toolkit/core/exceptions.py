@@ -65,6 +65,10 @@ class GuiError(MihoyoError):
     """GUI 装配错误（如注册表中的命令没有对应页面）。"""
 
 
+class TaskCancelledError(Exception):
+    """协作式任务取消（由 GUI 的输出流重定向或进度回调触发）。"""
+
+
 __all__ = [
     "AuthError",
     "ConfigError",
@@ -75,4 +79,5 @@ __all__ = [
     "RetryExhausted",
     "ScraperError",
     "StorageError",
+    "TaskCancelledError",
 ]

@@ -8,6 +8,16 @@ from .base import BaseScraper
 from .browser import BrowserSession, open_browser
 from .config import ScrapeConfig
 from .custom import CustomScraper, run_custom
+from .events import (
+    EventBatchResult,
+    EventScraper,
+    export_event,
+    import_event_har,
+    repair_event_data,
+    run_all_events,
+    run_event,
+    run_events,
+)
 from .model_downloader import run_model_download
 from .news import (
     GameNewsScraper,
@@ -54,4 +64,13 @@ __all__ = [
     "CustomScraper",
     "run_custom",
     "run_model_download",
+    # 活动页
+    "EventBatchResult",
+    "EventScraper",
+    "run_event",
+    "run_events",
+    "run_all_events",
+    "import_event_har",
+    "export_event",
+    "repair_event_data",
 ]

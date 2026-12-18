@@ -30,14 +30,24 @@ from ..extractors.news import NEWS_EXTRACTORS
 from ..extractors.posts import SUBDIR as POSTS_SUBDIR
 from ..extractors.weibo import SUBDIR as WEIBO_SUBDIR
 from ..scrapers import (
+    export_event,
+    import_event_har,
+    repair_event_data,
+    run_all_events,
     run_baike,
     run_custom,
+    run_events,
     run_model_download,
     run_news,
     run_tutorial,
     run_tutorial_batch,
     run_user,
     run_weibo,
+)
+from ..scrapers.events import (
+    format_run_result,
+    load_snapshot_from_db,
+    snapshot_summary,
 )
 from ..utils import (
     BackupInfo,
@@ -812,6 +822,154 @@ def export_json() -> None:
 def export_filter() -> None:
     """TXT 过滤。"""
     run_filter()
+
+
+# ====================================================================== #
+#  活动页
+# ====================================================================== #
+@registry.register(
+    key="event.fetch",
+    label="抓取活动页",
+    description="实时抓取 config.toml 中启用的全部活动页（Playwright 拦截接口）",
+    group="活动页",
+    order=0,
+)
+@log_function_call
+def event_fetch() -> None:
+    """抓取全部启用的活动页。"""
+    batch = run_all_events()
+    if not batch.results:
+        print("[提示] 未配置启用的活动（检查 [[sources.events]].enabled）")
+        return
+    for result in batch.results:
+        print(format_run_result(result))
+    print(f"[汇总] 成功 {len(batch.snapshots)} 个，失败 {len(batch.failures)} 个")
+
+
+@registry.register(
+    key="event.fetch_selected",
+    label="抓取指定活动页",
+    description="输入一个或多个活动 ID（逗号分隔）实时抓取，并逐活动汇总",
+    group="活动页",
+    order=1,
+)
+@log_function_call
+def event_fetch_selected() -> None:
+    """按输入的活动 ID 实时抓取（逗号分隔，或 all）。"""
+    raw = input("活动 ID（多个用逗号分隔，或 all）: ").strip()
+    if not raw:
+        print("[提示] 未输入活动 ID")
+        return
+    if raw.lower() == "all":
+        batch = run_all_events()
+    else:
+        batch = run_events([part.strip() for part in raw.split(",") if part.strip()])
+    if not batch.results:
+        print("[提示] 未抓取到任何活动")
+        return
+    for result in batch.results:
+        print(format_run_result(result))
+    print(f"[汇总] 成功 {len(batch.snapshots)} 个，失败 {len(batch.failures)} 个")
+
+
+@registry.register(
+    key="event.export",
+    label="重新导出活动页",
+    description="从 SQLite 重新生成活动的 TXT / HTML（离线，不联网）",
+    group="活动页",
+    order=2,
+)
+@log_function_call
+def event_export() -> None:
+    """离线重新导出活动 TXT / HTML。"""
+    event_ids = [source.id for source in get_settings().sources.events]
+    if not event_ids:
+        print("[提示] config.toml 中未配置 [[sources.events]]")
+        return
+    for event_id in event_ids:
+        paths = export_event(event_id)
+        if paths:
+            print(f"[{event_id}] 已重新生成 {len(paths)} 个文件")
+        else:
+            print(f"[{event_id}] 数据库暂无数据，跳过")
+
+
+@registry.register(
+    key="event.list",
+    label="查看活动清单",
+    description="列出配置中的活动页、接口地址与最近抓取时间",
+    group="活动页",
+    order=3,
+)
+@log_function_call
+def event_list() -> None:
+    """打印活动配置概览。"""
+    sources = get_settings().sources.events
+    if not sources:
+        print("[提示] config.toml 中未配置 [[sources.events]]")
+        return
+    for source in sources:
+        state = "启用" if source.enabled else "停用"
+        print(f"[{source.id}] {state}  parser={source.parser}")
+        print(f"    页面: {source.url}")
+        print(f"    接口: https://{source.api_host}{source.api_base_path.format(id=source.id)}")
+        if source.badge_uid:
+            print(f"    badge: {source.badge_uid} / {source.badge_region or '(缺 region)'}")
+        snapshot = load_snapshot_from_db(source.id)
+        if snapshot is not None:
+            meta = snapshot.meta
+            print(
+                f"    最近数据: 来源 {meta.source}；抓取时间 {meta.fetched_at or '-'}；"
+                f"章节 {len(snapshot.chapters)}；资源 {snapshot.asset_count}"
+            )
+        else:
+            print("    最近数据: -")
+
+
+@registry.register(
+    key="event.import_har",
+    label="从 HAR 离线导入活动页",
+    description="显式选择 HAR 文件并严格按活动 ID/域名匹配，不联网",
+    group="活动页",
+    order=4,
+)
+@log_function_call
+def event_import_har() -> None:
+    """交互式离线导入指定活动的 HAR。"""
+    from ..core.exceptions import MihoyoError
+
+    event_id = input("活动 ID: ").strip()
+    har_path = input("HAR 文件路径: ").strip()
+    if not event_id or not har_path:
+        print("[提示] 活动 ID 与 HAR 路径均不能为空")
+        return
+    try:
+        snapshot = import_event_har(event_id, har_path)
+    except MihoyoError as exc:
+        print(f"[错误] {exc}")
+        return
+    print(f"[离线导入] {snapshot_summary(snapshot)}")
+
+
+@registry.register(
+    key="event.repair",
+    label="修复活动资源元数据",
+    description="先备份数据库，再按本地资源文件重算路径/哈希/字节数",
+    group="活动页",
+    order=5,
+)
+@log_function_call
+def event_repair() -> None:
+    """显式修复活动资源元数据（先备份）。"""
+    report = repair_event_data()
+    if report.backup_path is not None:
+        print(f"[备份] {report.backup_path}")
+    print(
+        f"[修复] 检查 {report.checked} 条，更新 {report.updated} 条，"
+        f"缺失本地文件 {len(report.missing_files)} 条"
+    )
+    for missing in report.missing_files:
+        print(f"  - {missing}")
 
 
 __all__ = ["NEWS_GROUPS"]
